@@ -41,16 +41,17 @@ public class MournerModel<T extends Entity> extends EntityModel<T> {
 
 		PartDefinition root = partdefinition.addOrReplaceChild("root", CubeListBuilder.create(), PartPose.offset(0.0F, 24.0F, 0.0F));
 
-		PartDefinition head = root.addOrReplaceChild("head", CubeListBuilder.create().texOffs(-1, 0).addBox(-3.5F, -16.01F, -2.5F, 7.0F, 6.0F, 5.0F, new CubeDeformation(0.0F)), PartPose.offset(0.0F, -4.0F, 0.0F));
+		PartDefinition head = root.addOrReplaceChild("head", CubeListBuilder.create().texOffs(0, 0).addBox(-3.5F, -6.01F, -2.5F, 7.0F, 6.0F, 5.0F, new CubeDeformation(0.0F)),
+				PartPose.offset(0.0F, -13.0F, 0.0F));
 
 		PartDefinition body = root.addOrReplaceChild("body", CubeListBuilder.create().texOffs(0, 10).addBox(-1.5F, -10.0F, -1.0F, 3.0F, 4.0F, 2.0F, new CubeDeformation(0.0F))
 				.texOffs(0, 16).addBox(-1.5F, -10.0F, -1.0F, 3.0F, 8.0F, 2.0F, new CubeDeformation(-0.2F)), PartPose.offset(0.0F, -4.0F, 0.0F));
 
 		PartDefinition rightItem = body.addOrReplaceChild("rightItem", CubeListBuilder.create(), PartPose.offsetAndRotation(0.0F, 5.0F, -2.0F, -1.3963F, 0.0F, 0.0F));
 
-		PartDefinition right_arm = body.addOrReplaceChild("right_arm", CubeListBuilder.create().texOffs(23, 0).addBox(-0.75F, -1.5F, -1.0F, 1.0F, 12.0F, 2.0F, new CubeDeformation(0.0F)), PartPose.offset(-1.75F, -8.5F, 0.0F));
+		PartDefinition right_arm = body.addOrReplaceChild("right_arm", CubeListBuilder.create().texOffs(24, 0).addBox(-0.75F, -1.5F, -1.0F, 1.0F, 12.0F, 2.0F, new CubeDeformation(0.0F)), PartPose.offset(-1.75F, -8.5F, 0.0F));
 
-		PartDefinition left_arm = body.addOrReplaceChild("left_arm", CubeListBuilder.create().texOffs(23, 6).addBox(-0.25F, -1.5F, -1.0F, 1.0F, 12.0F, 2.0F, new CubeDeformation(0.0F)), PartPose.offset(1.75F, -8.5F, 0.0F));
+		PartDefinition left_arm = body.addOrReplaceChild("left_arm", CubeListBuilder.create().texOffs(24, 6).addBox(-0.25F, -1.5F, -1.0F, 1.0F, 12.0F, 2.0F, new CubeDeformation(0.0F)), PartPose.offset(1.75F, -8.5F, 0.0F));
 
 		PartDefinition left_wing = body.addOrReplaceChild("left_wing", CubeListBuilder.create(), PartPose.offset(1.5F, -8.0F, 1.0F));
 
@@ -63,9 +64,30 @@ public class MournerModel<T extends Entity> extends EntityModel<T> {
 		return LayerDefinition.create(meshdefinition, 32, 32);
 	}
 
+	// bricolage des anims
 	@Override
 	public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		// Logique d'animation (à remplir plus tard)
+		// réinitialisation (Pour eviter que les membres ne se tordent)
+		this.root.getAllParts().forEach(ModelPart::resetPose);
+
+		// looking (La tete suit le joueur)
+		this.head.yRot = (netHeadYaw * ((float)Math.PI / 180F)) * 0.5F;
+		this.head.xRot = (headPitch * ((float)Math.PI / 180F)) * 0.4F;
+
+		// flottement statique (IDLE)
+		this.root.y = 22.0F + net.minecraft.util.Mth.sin(ageInTicks * 0.06F) * 2.0F;
+
+		// Battement des ailes
+		float wingAmplitude = 0.35F;
+		this.left_wing.yRot = net.minecraft.util.Mth.cos(ageInTicks * 0.1F) * wingAmplitude;
+		this.right_wing.yRot = -this.left_wing.yRot;
+
+		// Inclinason de vol
+		this.root.xRot = limbSwingAmount * 0.7F;
+
+		// bras bouges un peu
+		this.left_arm.xRot = net.minecraft.util.Mth.cos(ageInTicks * 0.05F) * 0.05F;
+		this.right_arm.xRot = -this.left_arm.xRot;
 	}
 
 	@Override

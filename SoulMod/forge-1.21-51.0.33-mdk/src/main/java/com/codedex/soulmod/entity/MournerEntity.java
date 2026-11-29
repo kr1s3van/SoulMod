@@ -26,6 +26,8 @@ public class MournerEntity extends Monster implements RangedAttackMob {
 
     public MournerEntity(EntityType<? extends Monster> pEntityType, Level pLevel) {
         super(pEntityType, pLevel);
+        this.setNoGravity(true);
+        this.moveControl = new net.minecraft.world.entity.ai.control.FlyingMoveControl(this, 20, true);
     }
 
     // On initialise le haut-parleur au démarrage du mob
@@ -46,6 +48,46 @@ public class MournerEntity extends Monster implements RangedAttackMob {
     // 4. On modifie isAngry pour qu'il écoute le haut-parleur
     public boolean isAngry() {
         return this.entityData.get(ANGRY);
+    }
+
+    // Le mourner flotte à 1.5 bloc du sol
+    @Override
+    public void tick() {
+        super.tick();
+
+        // On cherche le vrai sol solide sous ses pieds (jusqu'à 4 blocs en dessous)
+        if (!this.level().isClientSide && this.isAlive()) {
+            double groundY = this.getY();
+            for (int i = 1; i <= 4; i++) {
+                net.minecraft.core.BlockPos checkPos = this.blockPosition().below(i);
+                if (!this.level().getBlockState(checkPos).isAir()) {
+                    groundY = checkPos.getY() + 1.0D;
+                    break;
+                }
+            }
+
+            // Hauteur cible : exactement 1.5 bloc au-dessus de ce sol !
+            double targetHoverY = groundY + 1.5D;
+            double diff = targetHoverY - this.getY();
+
+            // S'il est trop bas, diff est positif (il monte)
+            // S'il est trop haut, diff est négatif (il descend)
+            net.minecraft.world.phys.Vec3 currentMotion = this.getDeltaMovement();
+            double speedY = net.minecraft.util.Mth.clamp(diff * 0.1D, -0.06D, 0.06D);
+
+            this.setDeltaMovement(currentMotion.x, speedY, currentMotion.z);
+            this.hasImpulse = true;
+        }
+    }
+
+    // methode de navigation
+    @Override
+    protected net.minecraft.world.entity.ai.navigation.PathNavigation createNavigation(Level level) {
+        net.minecraft.world.entity.ai.navigation.FlyingPathNavigation nav =
+                new net.minecraft.world.entity.ai.navigation.FlyingPathNavigation(this, level);
+        nav.setCanOpenDoors(false);
+        nav.setCanFloat(true);
+        return nav;
     }
 
     // LE CERVEAU
@@ -73,14 +115,14 @@ public class MournerEntity extends Monster implements RangedAttackMob {
         });
 
         // Priorité 2 : Corps-à-corps si le joueur est collé à lui
-        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.2D, false));
+        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 2.5D, false));
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
 
         // Priorité 3 : S'enfuit si un joueur approche à moins de 6 blocs (quand il est calme)
         this.goalSelector.addGoal(3, new AvoidEntityGoal<>(this, Player.class, 6.0F, 1.0D, 1.2D));
 
         // Priorité 4 : Se balader au hasard
-        this.goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 1.0D));
+        this.goalSelector.addGoal(4, new net.minecraft.world.entity.ai.goal.WaterAvoidingRandomFlyingGoal(this, 1.0D));
 
         // Priorité 5 : Regarder le joueur
         this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -118,6 +160,8 @@ public class MournerEntity extends Monster implements RangedAttackMob {
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, 20.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.2D)
-                .add(Attributes.ATTACK_DAMAGE, 4.0D);
+                .add(Attributes.ATTACK_DAMAGE, 4.0D)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 0.5D)
+                .add(Attributes.FLYING_SPEED, 0.2D);
     }
 }
