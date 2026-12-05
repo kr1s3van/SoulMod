@@ -26,7 +26,6 @@ import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-// On ajoute "implements MenuProvider" ici
 public class SoulCompressorBlockEntity extends BlockEntity implements MenuProvider {
     private final ItemStackHandler itemHandler = new ItemStackHandler(3) {
         @Override
@@ -82,22 +81,37 @@ public class SoulCompressorBlockEntity extends BlockEntity implements MenuProvid
 
     @Override
     public Component getDisplayName() {
-        // Le titre qui apparaîtra sur ton interface
         return Component.literal("Soul Compressor");
     }
 
-    // renvoie d'une nouvelle instance du menu avec les données de progression
     @Nullable
     @Override
     public AbstractContainerMenu createMenu(int pContainerId, Inventory pPlayerInventory, Player pPlayer) {
         return new SoulCompressorMenu(pContainerId, pPlayerInventory, this, this.data);
     }
 
-    // LOGIQUE TICK ET CRAFT
+    // --- LOGIQUE FUEL ET CARBURANT ---
+
+    // 1. Vérifie si l'item posé est un carburant autorisé
+    private boolean isFuel(ItemStack stack) {
+        return stack.is(Items.GHAST_TEAR) || stack.is(ModItems.GLOOMY_RUNE.get());
+    }
+
+    // 2. Détermine la puissance du carburant en ticks
+    private int getFuelDuration(ItemStack stack) {
+        if (stack.is(ModItems.GLOOMY_RUNE.get())) {
+            return 4000; // Gloomy Rune = Super-carburant (plus de 3 minutes !)
+        } else if (stack.is(Items.GHAST_TEAR)) {
+            return 1600; // Larme de Ghast = Carburant standard (1 min 20s)
+        }
+        return 0;
+    }
 
     private boolean isBurning() {
         return this.litTime > 0;
     }
+
+    // --- BOUCLE PRINCIPALE (TICK) ---
 
     public void tick(Level pLevel, BlockPos pPos, BlockState pState) {
         if (pLevel.isClientSide()) return;
@@ -110,14 +124,18 @@ public class SoulCompressorBlockEntity extends BlockEntity implements MenuProvid
 
         ItemStack fuelStack = this.itemHandler.getStackInSlot(1);
 
-        if (this.isBurning() || !fuelStack.isEmpty() && hasSoulInput()) {
-            if (!this.isBurning() && hasRecipe()) {
-                this.litTime = 1600;
+        // Si on brûle déjà OU si on a un carburant valide + du sable
+        if (this.isBurning() || (isFuel(fuelStack) && hasSoulInput())) {
+
+            // Si le moteur est éteint mais qu'on peut allumer -> On consomme 1 carburant !
+            if (!this.isBurning() && hasRecipe() && isFuel(fuelStack)) {
+                this.litTime = getFuelDuration(fuelStack); // 4000 ou 1600 ticks selon l'item
                 this.maxLitTime = this.litTime;
                 fuelStack.shrink(1);
                 dirty = true;
             }
 
+            // Si la machine brûle et qu'on a du sable -> Le craft progresse
             if (this.isBurning() && hasRecipe()) {
                 this.progress++;
                 if (this.progress >= this.maxProgress) {
@@ -130,6 +148,7 @@ public class SoulCompressorBlockEntity extends BlockEntity implements MenuProvid
             }
         }
 
+        // Met à jour l'apparence 3D (LIT) et la lumière
         if (pState.getValue(SoulCompressorBlock.LIT) != this.isBurning()) {
             pLevel.setBlock(pPos, pState.setValue(SoulCompressorBlock.LIT, this.isBurning()), 3);
             dirty = true;
@@ -157,24 +176,22 @@ public class SoulCompressorBlockEntity extends BlockEntity implements MenuProvid
     private void craftItem() {
         this.itemHandler.extractItem(0, 1, false);
 
-        // 2. On lance la chance (1 chance sur 4 )
-        if (this.level.random.nextFloat() <= 0.25f) { // level.random.nextFloat() donne un chiffre entre 0.0 et 1.0
-            // GAGNÉ ! On ajoute 1 Soul Dust et On joue un petit bruitage de réussite
+        // Lancer de dé RNG (25% de chance)
+        if (this.level.random.nextFloat() <= 0.25f) {
             this.itemHandler.setStackInSlot(2, new ItemStack(ModItems.SOUL_DUST.get(),
                     this.itemHandler.getStackInSlot(2).getCount() + 1));
 
             this.level.playLocalSound(this.worldPosition.getX(), this.worldPosition.getY(), this.worldPosition.getZ(),
-                    net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, // On a enlevé .value()
+                    net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
                     net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 1.0F, false);
         } else {
-            // PERDU ! Le bloc est détruit, on ne donne rien + bruitage.
             this.level.playLocalSound(this.worldPosition.getX(), this.worldPosition.getY(), this.worldPosition.getZ(),
                     net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
                     net.minecraft.sounds.SoundSource.BLOCKS, 0.5F, 1.0F, false);
         }
     }
 
-    // SAUVEGARDE ET BOILERPLATE
+    // --- SAUVEGARDE ET BOILERPLATE ---
 
     @Override
     protected void saveAdditional(CompoundTag nbt, HolderLookup.Provider registries) {

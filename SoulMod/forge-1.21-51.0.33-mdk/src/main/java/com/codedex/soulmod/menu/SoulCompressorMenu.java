@@ -46,7 +46,8 @@ public class SoulCompressorMenu extends AbstractContainerMenu {
             this.addSlot(new SlotItemHandler(handler, 1, 23, 58) {
                 @Override
                 public boolean mayPlace(@NotNull ItemStack stack) {
-                    return stack.is(net.minecraft.world.item.Items.GHAST_TEAR);
+                    return stack.is(net.minecraft.world.item.Items.GHAST_TEAR) ||
+                            stack.is(com.codedex.soulmod.item.ModItems.GLOOMY_RUNE.get());
                 }
             });
 
