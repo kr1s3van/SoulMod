@@ -46,6 +46,7 @@ public class SoulMod {
         modEventBus.addListener(this::addCreative);
         modEventBus.addListener(this::clientSetup);
         modEventBus.addListener(this::recordAttributes); //record des charastéristiques du mourner
+        modEventBus.addListener(this::registerSpawnPlacements); // Enregistre les règles physiques d'apparition naturelle du mob
 
         // 3. Enregistrement sur le bus Forge global
         MinecraftForge.EVENT_BUS.register(this);
@@ -114,5 +115,16 @@ public class SoulMod {
     // comme ca l'event en haut peu utiliser ces infos pour les records en haut
     private void recordAttributes(net.minecraftforge.event.entity.EntityAttributeCreationEvent event) {
         event.put(ModEntities.MOURNER.get(), com.codedex.soulmod.entity.MournerEntity.createAttributes().build());
+    }
+
+    // Définit comment et où le Mourner a le droit d'apparaître naturellement
+    private void registerSpawnPlacements(net.minecraftforge.event.entity.SpawnPlacementRegisterEvent event) {
+        event.register(
+                ModEntities.MOURNER.get(),
+                net.minecraft.world.entity.SpawnPlacementTypes.ON_GROUND,
+                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                net.minecraft.world.entity.monster.Monster::checkMonsterSpawnRules,
+                net.minecraftforge.event.entity.SpawnPlacementRegisterEvent.Operation.REPLACE
+        );
     }
 }
